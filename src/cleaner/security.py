@@ -26,8 +26,10 @@ from prompt_toolkit.key_binding import KeyBindings, KeyPressEvent, merge_key_bin
 from .i18n import t
 from .utils import HEADER_RESET_JITTER, GoBack, console, secure_uniform
 
-#: Basic Discord user-token shape: ``<user id b64>.<timestamp>.<hmac>``.
-TOKEN_PATTERN: re.Pattern[str] = re.compile(r"[\w-]{24,28}\.[\w-]{6}\.[\w-]{27,38}")
+#: Discord user-token shapes: standard ``<user id b64>.<timestamp>.<hmac>`` or ``mfa.<secret>``.
+TOKEN_PATTERN: re.Pattern[str] = re.compile(
+    r"(?:[\w=-]{22,32}\.[\w-]{6,7}\.[\w-]{27,64}|mfa\.[\w-]{80,})"
+)
 
 #: Environment variable that may (insecurely) carry the token.
 TOKEN_ENV_VAR: str = "DDC_TOKEN"
@@ -213,9 +215,11 @@ def _prompt_masked_token() -> str:
             if text:
                 event.current_buffer.insert_text(text)
         finally:
-            if text is not raw_clip:
+            buf_text = event.current_buffer.text
+            if text is not raw_clip and text is not buf_text:
                 secure_wipe(text)
-            secure_wipe(raw_clip)
+            if raw_clip is not buf_text:
+                secure_wipe(raw_clip)
 
     @back_kb.add("backspace", filter=buf_empty)
     @back_kb.add("escape", eager=True)
@@ -242,7 +246,9 @@ def acquire_token() -> str:
     else:
         raw = _prompt_masked_token()
 
-    token = raw.strip().strip('"').strip("'")
+    token = raw.strip().strip('"').strip("'").strip()
+    if token.lower().startswith("authorization:"):
+        token = token.split(":", 1)[1].strip().strip('"').strip("'").strip()
     if token is not raw:
         secure_wipe(raw)
     del raw

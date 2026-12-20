@@ -60,6 +60,9 @@ def test_signature_tampered_raises() -> None:
 def test_token_format_validation() -> None:
     valid_token = _dummy_token()
     assert validate_token_format(valid_token) is True
+    assert validate_token_format("MTQwMzQ1NTc3MTU2MzUyODI1Mg==.G12345." + "a" * 38) is True
+    assert validate_token_format("MTQwMzQ1NTc3MTU2MzUyODI1Mg.G123456." + "a" * 43) is True
+    assert validate_token_format("mfa." + "a" * 84) is True
     assert validate_token_format(f"Bot {valid_token}") is False
     assert validate_token_format("short") is False
     assert validate_token_format("") is False
